@@ -1,11 +1,24 @@
+from dataclasses import dataclass
+
 import numpy as np
-from collections.abc import Callable
 from scipy.optimize import least_squares
 
-from .core import RIBasis, RIBasisSet, RadialFunctions
-from .combine_gaussian import CompoundGaussianRadials
+from .core import RadialFunctions
 
-def fit_gaussians(r, rho, l, n_gauss, alpha_init=None, alpha_bounds=None, alpha_max=1e6):
+
+@dataclass(frozen=True)
+class GaussianBasisFit:
+    """Gaussian representation of the compressed atomic radial basis."""
+
+    l_max: int
+    n_max: list[int]
+    alphas: dict[tuple[int, int], np.ndarray]
+    coeffs: dict[tuple[int, int], np.ndarray]
+
+
+def fit_gaussians(
+    r, rho, l, n_gauss, alpha_init=None, alpha_bounds=None, alpha_max=1e6
+):
     """Fit rho(r) ~ sum_i c_i * r^l * exp(-alpha_i * r^2) via variable projection.
 
     Parameters
@@ -104,19 +117,18 @@ def fit_gaussians(r, rho, l, n_gauss, alpha_init=None, alpha_bounds=None, alpha_
     return alphas, coeffs
 
 
-def interpolate_atomic_basis(ri_basis: RIBasis, species: str, position: tuple[float, float, float], num_max: int, alpha_max: float = 1e6):
-
+def interpolate_atomic_basis(
+    radial_basis: RadialFunctions,
+    num_max: int,
+    alpha_max: float = 1e6,
+) -> GaussianBasisFit:
     """
     Interpolates a set of atomic radial functions using Gaussian functions.
 
     Parameters
     ----------
-    ri_basis : RIBasisSet
-        The basis set containing the atomic radial functions to be interpolated.
-    species : str
-        The chemical symbol of the species.
-    position : tuple[float, float, float]
-        The position of the atom.
+    radial_basis : RadialFunctions
+        Compressed atomic radial functions to interpolate.
     num_max : int
         The maximum number of Gaussian functions to use for the fit.
     alpha_max : float, optional
@@ -140,19 +152,21 @@ def interpolate_atomic_basis(ri_basis: RIBasis, species: str, position: tuple[fl
     # this from where its compressed basis actually decays, via estimate_cutoff()), so the Gaussian
     # fit domain -- and therefore fit_gaussians' default lower exponent bound -- reflects the real
     # support of this species' atomic reference data rather than an arbitrary fixed radius.
-    rcut = getattr(ri_basis.radial_funcs, "cutoff", None) or 10.0
-    #species_basis = ri_basis._load_ri_basis(species, position)
-    for idx in range(len(ri_basis.radial_funcs)):
-        n, l = ri_basis.radial_funcs.running_to_lexographic_index(idx)
-        func = ri_basis.radial_funcs.radials[idx]
+    rcut = getattr(radial_basis, "cutoff", None) or 10.0
+    for idx in range(len(radial_basis)):
+        n, l = radial_basis.running_to_lexographic_index(idx)
+        func = radial_basis.radials[idx]
         r = np.linspace(0, rcut, 512)
         rho = func(r)
-        fitted_alphas, fitted_coeffs = fit_gaussians(r, rho, l, num_max, alpha_max=alpha_max)
+        fitted_alphas, fitted_coeffs = fit_gaussians(
+            r, rho, l, num_max, alpha_max=alpha_max
+        )
         alphas[(n, l)] = fitted_alphas
         coeffs[(n, l)] = fitted_coeffs
 
-    rad_basis_new = CompoundGaussianRadials(species, position, ri_basis.radial_funcs.n_max, ri_basis.radial_funcs.l_max, alphas=alphas, coeffs=coeffs)
-
-    return rad_basis_new
-
-
+    return GaussianBasisFit(
+        l_max=radial_basis.l_max,
+        n_max=radial_basis.n_max,
+        alphas=alphas,
+        coeffs=coeffs,
+    )
