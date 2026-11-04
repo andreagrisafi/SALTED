@@ -130,13 +130,26 @@ def build(dryrun: bool = False, force_overwrite: bool = False):
     else:
         for spe in inp.system.species:
             for l in range(lmax[spe] + 1):
-                np.savetxt(osp.join(bdir, f"{spe}-{inp.qm.dfbasis}-alphas-L{l}.dat"), alphas[(spe, l)])
-                np.savetxt(osp.join(bdir, f"{spe}-{inp.qm.dfbasis}-contra-L{l}.dat"), contra[(spe, l)])
-        BasisClient().write(inp.qm.dfbasis, basis_data, force_overwrite)
+                np.savetxt(
+                    osp.join(bdir, f"{spe}-{inp.qm.dfbasis}-alphas-L{l}.dat"),
+                    alphas[(spe, l)],
+                )
+                np.savetxt(
+                    osp.join(bdir, f"{spe}-{inp.qm.dfbasis}-contra-L{l}.dat"),
+                    contra[(spe, l)],
+                )
+        BasisClient(data_fpath=inp.qm.dfbasis_file).write(
+            inp.qm.dfbasis, basis_data, force_overwrite
+        )
 
 
-def fit_basis_info(species: list[str], dfbasis: str, alpha_max: float = 1e6) -> tuple[
-    dict[str, int], dict[tuple[str, int], int], dict[tuple[str, int], np.ndarray], dict[tuple[str, int], np.ndarray]
+def fit_basis_info(
+    species: list[str], dfbasis: str, alpha_max: float = 1e6
+) -> tuple[
+    dict[str, int],
+    dict[tuple[str, int], int],
+    dict[tuple[str, int], np.ndarray],
+    dict[tuple[str, int], np.ndarray],
 ]:
     """Build and Gaussian-fit the atomic RI basis for each species.
 
@@ -158,9 +171,28 @@ def fit_basis_info(species: list[str], dfbasis: str, alpha_max: float = 1e6) -> 
         with open(spec_file) as f:
             spec = json.load(f)
         n_gauss = spec.pop("n_gauss", DEFAULT_N_GAUSS)
+        radial_method = spec.pop("radial_method", "atomic")
+        if radial_method != "atomic":
+            raise ValueError(
+                f"{spec_file}: only radial_method='atomic' is supported by the QE RI-basis builder"
+            )
+        # Kept as an accepted input key for compatibility. Angular functions are
+        # evaluated by SALTED's shared fitting/reconstruction code, not here.
+        spec.pop("angular_method", None)
+        l_max = spec.pop("l_max")
+        radial_params = spec.pop("radial_params")
+        if spec:
+            raise ValueError(f"{spec_file}: unsupported basis options: {sorted(spec)}")
 
-        ribasis = load_basis(species=spe, origin=(0.0, 0.0, 0.0), cutoff=CutoffType.NON_PERIODIC, **spec)
-        fitted = interpolate_atomic_basis(ribasis, species=spe, position=(0.0, 0.0, 0.0), num_max=n_gauss, alpha_max=alpha_max)
+        radial_basis = AtomicRadialBasis(
+            species=spe,
+            origin=(0.0, 0.0, 0.0),
+            l_max=l_max,
+            **radial_params,
+        )
+        fitted = interpolate_atomic_basis(
+            radial_basis, num_max=n_gauss, alpha_max=alpha_max
+        )
 
         lmax[spe] = fitted.l_max
         for l, n_l in enumerate(fitted.n_max):
