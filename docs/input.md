@@ -35,13 +35,24 @@ For all the path-related variables, the path can be either a relative path or an
 | var name | type | default | usage |
 | -:| :-: | :-: | :- |
 | `path2qm` | `str` | **Required** | Location of the quantum-mechanical training data. |
-| `qmcode` | `Literal["aims"] \| Literal["cp2k"] \| Literal["pyscf"]` | **Required** | Ab initio software used to generate training data. |
+| `qmcode` | `Literal["aims"] \| Literal["cp2k"] \| Literal["pyscf"] \| Literal["qe"]` | **Required** | Ab initio software used to generate training data. |
 | `dfbasis` | `str` | **Required** | A label for the auxiliary basis set used to expand the density. |
 | `dfbasis_file` | `str` | Optional | Path to an external basis dataset yaml file holding `dfbasis`. If unset, the `basis_data.yaml` inside to the installed salted package is used. Mainly intended for testing purposes. |
 | `qmbasis` | `str` | Required if `qmcode=pyscf` | Wavefunction basis set to use when generating the training data (only for PySCF). |
 | `functional` | `str` | Required if `qmcode=pyscf` | DFT functional to use when generating the training data (only for PySCF). |
-| `dfmetric` | `Literal["identity"] \| Literal["coulomb"]` | Required if `qmcode=cp2k` | Metric used to perform the density fitting (only for CP2K). `coulomb` enables the calculation of the Hartree energy in `salted.cp2k.density_fitting` and `salted.validation`. |
-| `periodic` | `bool` | Required if `qmcode=cp2k` | Periodic boundary conditions (only for CP2K). |
+| `dfmetric` | `Literal["identity"] \| Literal["coulomb"]` | Required if `qmcode=cp2k` or `qe` | Metric used to perform cube-density fitting. `coulomb` enables the CP2K Hartree-energy diagnostic. |
+| `periodic` | `Literal["0D"] \| Literal["2D"] \| Literal["3D"]` | Required if `qmcode=cp2k` or `qe` | Periodicity used for Gaussian-basis operations. |
+| `pseudo_dir` | `str` | Required if `qmcode=qe` | Directory containing Quantum ESPRESSO UPF pseudopotentials. |
+| `pseudopotentials` | `dict[str, str]` | Required if `qmcode=qe` | Mapping from each species to its UPF filename. |
+| `ecutwfc` | `float` | Required if `qmcode=qe` | QE wavefunction cutoff in Ry. |
+| `kpts` | `Literal["gamma"] \| list[int]` | Required if `qmcode=qe` | Gamma point or a three-integer Monkhorst-Pack grid. |
+| `ecutrho` | `float` | `4 * ecutwfc` for QE basis construction | QE density cutoff in Ry. |
+| `occupations` | `str` | QE default | QE occupation method. |
+| `smearing` | `str` | `"gaussian"` when occupations are smeared | QE smearing method. |
+| `degauss` | `float` | `0.01` when occupations are smeared | QE smearing width in Ry. |
+| `nproc` | `int` | `1` | MPI ranks used for each QE executable invocation. |
+| `pwx_command` | `str` | `"pw.x"` | QE SCF executable or command. |
+| `ppx_command` | `str` | `"pp.x"` | QE postprocessing executable or command. |
 
 ### Rascaline atomic environment parameters `inp.descriptor.rep[n]`
 

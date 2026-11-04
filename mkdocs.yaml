@@ -17,6 +17,7 @@ nav:
   - Input: input.md
   - Tutorial:
     - Part 1 - Dataset: tutorial/dataset.md
+    - Quantum ESPRESSO dataset: tutorial/qe_dataset.md
     - Part 2 - Training: tutorial/training.md
     - Part 3 - Prediction: tutorial/prediction.md
     - Part 4 - Derived properties: tutorial/derived_properties.md

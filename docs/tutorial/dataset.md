@@ -9,7 +9,7 @@ This section describes how to prepare the dataset for training the SALTED model 
 
 ## Generate Dataset
 
-To date, support for generating these overlap matrices and coefficients is included in three electronic structure packages - PySCF, FHI-aims and CP2K. If you develop another package and would like to develop SALTED integration, please contact one of the developers.
+Support for generating these overlap matrices and coefficients is included for PySCF, FHI-aims, CP2K, and Quantum ESPRESSO. If you develop another package and would like to develop SALTED integration, please contact one of the developers.
 
 Whichever code is used, the result should be the generation of new directories named `overlaps` and `coefficients` in the `saltedpath` directory. These will be used to train a SALTED model as described in the next section.
 
@@ -66,3 +66,10 @@ A detailed description of how to generate the training data for SALTED using FHI
     python3 -m salted.cp2k.density_fitting conf_start conf_end
     ```
    (MPI parallelizable). A Lagrange multiplier is adopted to solve the linear problem under total charge conservation. The fitted coefficients and 2-center integral (overlap) matrices are saved in the `coefficients` and `overlaps` folders, respectively, in `inp.salted.saltedpath`.
+
+### Quantum ESPRESSO
+
+See the [Quantum ESPRESSO dataset workflow](qe_dataset.md). QE can either run
+`pw.x` and `pp.x` through SALTED or start directly from existing valence-density
+cube files. QE and CP2K share the cube reader, projection and constrained-fit
+implementation, overlap format, and density reconstruction.
