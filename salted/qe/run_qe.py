@@ -122,12 +122,11 @@ def main(geom_indexes: list[int] | None):
     for geom_idx in my_indexes:
         conf_dir = osp.join(inp.qm.path2qm, f"conf_{geom_idx + 1}")
         if not osp.isdir(conf_dir):
-            raise FileNotFoundError(f"{conf_dir} not found; run `python3 -m salted.qe.xyz2sys` first.")
+            raise FileNotFoundError(
+                f"{conf_dir} not found; run `python3 -m salted.qe.xyz2sys` first."
+            )
         print(f"[rank {rank}] running pw.x for {conf_dir}", flush=True)
-        try:
-            run_one(inp, conf_dir)
-        except Exception as exc:
-            print(f"[rank {rank}] FAILED {conf_dir}: {exc}", flush=True)
+        run_one(inp, conf_dir)
 
 
 if __name__ == "__main__":
