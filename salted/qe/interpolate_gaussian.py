@@ -97,7 +97,7 @@ def fit_gaussians(r, rho, l, n_gauss, alpha_init=None, alpha_bounds=None, alpha_
     res = least_squares(residuals, np.log(alpha_init), bounds=(log_lo, log_hi))
 
     alphas = np.exp(res.x)
-    coeffs, Phi = solve_coeffs(alphas)
+    coeffs, _ = solve_coeffs(alphas)
     order = np.argsort(alphas)
     alphas, coeffs = alphas[order], coeffs[order]
 

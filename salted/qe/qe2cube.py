@@ -46,7 +46,9 @@ def pp_command(inp) -> list[str]:
 
 def run_one(inp, conf_dir: str):
     """Run pp.x inside `conf_dir`, extracting its SCF density to a Gaussian cube file."""
-    pp_input = PP_INPUT_TEMPLATE.format(prefix=PWSCF_PREFIX, outdir=PWSCF_OUTDIR, fileout=CUBE_FNAME)
+    pp_input = PP_INPUT_TEMPLATE.format(
+        prefix=PWSCF_PREFIX, outdir=PWSCF_OUTDIR, fileout=CUBE_FNAME
+    )
     with open(osp.join(conf_dir, PP_INPUT_FNAME), "w") as f:
         f.write(pp_input)
 

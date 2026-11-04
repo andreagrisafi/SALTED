@@ -2,7 +2,7 @@
 
 Unlike CP2K, Quantum ESPRESSO produces real-space densities (.cube files) but no RI basis guess.
 The `salted.qe` subpackage builds one instead: it reads atomic radial wavefunctions, forms a product
-basis, compresses it by diagonalizing the overlap matrix (`salted.qe.atomic.Atomic_Rad`), and fits
+basis, compresses it by diagonalizing the overlap matrix (`salted.qe.atomic.AtomicRadialBasis`), and fits
 each resulting radial function to a sum of primitive Gaussians
 (`salted.qe.interpolate_gaussian.interpolate_atomic_basis`). This module writes that fit to disk in
 the same format SALTED already uses for CP2K/AIMS/PySCF basis sets (alphas/contraction .dat files
@@ -10,8 +10,7 @@ plus the `basis_data.yaml` entry via `BasisClient`), so the rest of the pipeline
 unchanged.
 
 File naming convention (mirrors CP2K, see `salted.cp2k.get_basis_info`): for each species, a basis
-specification file `{species}-{dfbasis}.json` must exist in the current working directory. It is the
-basis specification consumed by `salted.qe.load_basis`, e.g.:
+specification file `{species}-{dfbasis}.json` must exist in the current working directory, e.g.:
 
     {
       "l_max": 2,
@@ -38,11 +37,11 @@ returns near-zero-eigenvalue noise, which can make the downstream (density-fitti
 ill-conditioned/singular or even produce NaN coefficients from Gaussian-fitting a near-zero-norm
 function -- pick n_max conservatively per l (e.g. guided by
 `salted.qe.density_fitting.diagnose_overlap_conditioning` on a prior run) rather than relying on an
-automatic cutoff. See `salted.qe.atomic.Atomic_Rad._compress_basis`.
+automatic cutoff. See `salted.qe.atomic.AtomicRadialBasis._compress_basis`.
 
 `energy_file`/`energy_scale` (both optional; `radial_params`, "atomic" method only) bias compression
 toward low-energy input orbitals rather than pure overlap/completeness -- see
-`salted.qe.atomic.Atomic_Rad._compress_basis`. Omit them to keep the original, purely
+`salted.qe.atomic.AtomicRadialBasis._compress_basis`. Omit them to keep the original, purely
 overlap-based compression.
 
 Each (n, l) radial channel is fitted independently, with its own Gaussian exponents, so exponents
@@ -61,12 +60,9 @@ import numpy as np
 
 from salted.basis_client import BasisClient, SpeciesBasisData
 from salted.get_basis_info import get_parser
-from salted.sys_utils import ParseConfig
-
-from salted.qe.loader import load_basis
+from salted.qe.atomic import AtomicRadialBasis
 from salted.qe.interpolate_gaussian import interpolate_atomic_basis
-from salted.qe.qe_types import CutoffType
-from salted.sys_utils import PLACEHOLDER
+from salted.sys_utils import PLACEHOLDER, ParseConfig
 
 DEFAULT_N_GAUSS = 6
 DEFAULT_ALPHA_THRESHOLD = 1e-3
@@ -103,13 +99,17 @@ def build(dryrun: bool = False, force_overwrite: bool = False):
     assert inp.qm.qmcode.lower() == "qe", f"{inp.qm.qmcode=}, but expected 'qe'"
 
     alpha_max = max_safe_alpha(inp)
-    print(f"Capping fitted Gaussian exponents at alpha_max={alpha_max:.3g} bohr^-2 "
-          f"(derived from ecutwfc/ecutrho, so fits stay resolvable on the density-fitting grid)")
-    lmax, nmax, alphas, contra = fit_basis_info(inp.system.species, inp.qm.dfbasis, alpha_max)
+    print(
+        f"Capping fitted Gaussian exponents at alpha_max={alpha_max:.3g} bohr^-2 "
+        f"(derived from ecutwfc/ecutrho, so fits stay resolvable on the density-fitting grid)"
+    )
+    lmax, nmax, alphas, contra = fit_basis_info(
+        inp.system.species, inp.qm.dfbasis, alpha_max
+    )
 
     """Convert to basis_client format"""
     basis_data: dict[str, SpeciesBasisData] = {}
-    for spe in lmax.keys():
+    for spe in lmax:
         basis_data[spe] = {
             "lmax": lmax[spe],
             "nmax": [nmax[(spe, l)] for l in range(lmax[spe] + 1)],
@@ -117,8 +117,7 @@ def build(dryrun: bool = False, force_overwrite: bool = False):
 
     # Generate directory for saving basis set info
     bdir = osp.join(inp.salted.saltedpath, "basis")
-    if not osp.exists(bdir):
-        os.mkdir(bdir)
+    os.makedirs(bdir, exist_ok=True)
 
     """write to the database"""
     if dryrun:
@@ -180,7 +179,7 @@ def fit_basis_info(species: list[str], dfbasis: str, alpha_max: float = 1e6) -> 
             l_contra = np.zeros((n_l, npgf_total))
             col = 0
             for row, (a_n, c_n) in enumerate(zip(per_n_alphas, per_n_coeffs)):
-                l_contra[row, col:col + len(a_n)] = c_n
+                l_contra[row, col : col + len(a_n)] = c_n
                 col += len(a_n)
 
             alphas[(spe, l)] = np.concatenate(per_n_alphas)

@@ -86,7 +86,9 @@ def run_one(inp, conf_dir: str):
     pseudo_map = inp.qm.pseudopotentials.to_dict()
     missing = [spe for spe in species if spe not in pseudo_map]
     if missing:
-        raise ValueError(f"No pseudopotential configured for species {missing} (qm.pseudopotentials)")
+        raise ValueError(
+            f"No pseudopotential configured for species {missing} (qm.pseudopotentials)"
+        )
     pseudopotentials = {spe: pseudo_map[spe] for spe in species}
 
     kpts = None if inp.qm.kpts == "gamma" else tuple(inp.qm.kpts)
@@ -112,7 +114,7 @@ def main(geom_indexes: list[int] | None):
     else:
         geom_indexes = [i for i in geom_indexes if i < ndata]  # indexes start from 0
 
-    comm, size, rank, parallel = detect_mpi()
+    comm, _size, rank, parallel = detect_mpi()
     if parallel:
         check_MPI_tasks_count(comm, len(geom_indexes), "structures")
     my_indexes = distribute_jobs(comm, geom_indexes)
