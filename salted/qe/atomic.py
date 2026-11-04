@@ -7,43 +7,6 @@ from scipy.interpolate import make_interp_spline
 
 from .core import RadialFunctions, enumerate_nl_pairs, normalize_n_max
 
-def Clebsch_Gordan_coeff(l1: int, m1: int, l2: int, m2: int) -> dict:
-    """
-    Prepares Clebsch Gordan coefficients for multiplication of spherical harmonics.
-
-    Parameters
-    ----------
-    l1 : int
-        l quantum number of the first spherical harmonic.
-    m1 : int
-        m quantum number of the first spherical harmonic.
-    l2 : int
-        l quantum number of the second spherical harmonic.
-    m2 : int
-        m quantum number of the second spherical harmonic.
-
-    Returns
-    -------
-    dict
-        A dictionary with the Clebsch Gordan coefficients for the multiplication
-        of the two spherical harmonics. Keys are the resulting (L, M) values
-        of the product spherical harmonic, and values are the corresponding
-        Clebsch Gordan coefficients.
-    """
-    coeffs = {}
-    for L in range(np.abs(l1 - l2), l1 + l2 + 1):
-        print(L)
-        M = m1 + m2
-        coeff = np.sqrt((2 * l1 + 1) * (2 * l2 + 1)/ (4 * np.pi * (2 * L + 1))) * CG(l1, 0, l2, 0, L, 0) * CG(l1, m1, l2, m2, L, M)
-        coeffs[(L, M)] = coeff.doit() #convert from sympy expression to a numerical value
-
-    
-    return coeffs
-
-
-def multiply_spherical_harmonics(l1: int, m1: int, l2: int, m2: int) -> Callable:
-    """
-    Multiplies two spherical harmonics and returns the resulting function.
 
 class AtomicRadialBasis(RadialFunctions):
     """Set of atomic radial functions derived from multiplying atomic wavefunctions.

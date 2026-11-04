@@ -156,39 +156,3 @@ def interpolate_atomic_basis(ri_basis: RIBasis, species: str, position: tuple[fl
     return rad_basis_new
 
 
-def interpolate_basis_set(ri_basis: RIBasisSet, filename: str):
-    """
-    Writes the basis set to a file in a format compatible with Quantum ESPRESSO.
-
-    Parameters
-    ----------
-    ri_basis : RIBasisSet
-        The basis set to be written to the file.
-    filename : str
-        The name of the file to write the basis set to.
-    """
-    for species, position in ri_basis.species_and_positions:
-        ribasis = ri_basis.get_ribasis(species)
-        ri_basis = interpolate_atomic_basis(ribasis, species, position, num_max=5)  # Example: using 5 Gaussian functions for interpolation
-
-def print_basis_set(ri_basis: RIBasisSet, filename: str):
-    """
-    Prints the basis set in a format compatible with SALTED
-
-    Parameters
-    ----------
-    ri_basis : RIBasisSet
-        The basis set to be printed.
-    filename : str
-        The name of the file to write the basis set to.
-    """
-    with open(filename, "w") as f:
-        for species, position in ri_basis.species_and_positions:
-            ribasis = ri_basis.load_ribasis(species)
-            f.write(f"Species: {species}, Position: {position}\n")
-            for idx in range(len(ribasis)):
-                n, l = ribasis.running_to_lexographic_index(idx)
-                func = ribasis.radials[idx]
-                f.write(f"n={n}, l={l}, Function: {func}\n")
-
-    
