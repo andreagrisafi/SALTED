@@ -1,4 +1,5 @@
 name: CI
+  run-name: ${{ inputs.release-check && 'Release check' || '' }}
 
 on:
   push:  # unit tests on every branch; integration tests only on master/dev_test_CI
