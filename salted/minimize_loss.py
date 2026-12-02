@@ -45,22 +45,6 @@ def build():
 
     atom_per_spe, natoms_per_spe = get_atom_idx(ndata, natoms, species, atomic_symbols)
 
-    # load average density coefficients if needed
-    if average:
-        # compute average density coefficients
-        if rank == 0:
-            get_averages.build()
-        if parallel:
-            comm.Barrier()
-        # load average density coefficients
-        av_coefs = {}
-        for spe in species:
-            av_coefs[spe] = np.load(
-                os.path.join(
-                    saltedpath, "coefficients", "averages", f"averages_{spe}.npy"
-                )
-            )
-
     dirpath = os.path.join(saltedpath, rdir, f"M{Menv}_zeta{zeta}")
     if rank == 0 and not os.path.exists(dirpath):
         os.makedirs(dirpath, exist_ok=True)
@@ -92,16 +76,25 @@ def build():
         )
     # trainrangetot = np.loadtxt("training_set.txt",int)
 
-    # Distribute structures to tasks
     ntraintot = round(inp.gpr.trainfrac * Ntrain)
+    trainrange = trainrangetot[:ntraintot]
 
+    # load average density coefficients if needed
+    if average:
+        # compute average density coefficients
+        if rank == 0:
+            get_averages.build(trainrange)
+        if parallel:
+            comm.Barrier()
+        # load average density coefficients
+        av_coefs = get_averages.load(inp)
+
+    # Distribute structures to tasks
     if parallel:
         check_MPI_tasks_count(comm, ntraintot, "training structures")
-        trainrange = distribute_jobs(comm, trainrangetot[:ntraintot])
+        trainrange = distribute_jobs(comm, trainrange)
         if inp.salted.verbose:
             print(f"Task {rank} handles the following structures: {format_index_ranges(trainrange,True)}", flush=True)
-    else:
-        trainrange = trainrangetot[:ntraintot]
     ntrain = len(trainrange)
 
     def loss_func(weights, ovlp_list, psi_list):

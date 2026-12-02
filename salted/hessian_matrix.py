@@ -40,17 +40,6 @@ def build():
         if not os.path.exists(dirpath):
             os.makedirs(dirpath, exist_ok=True)
 
-    av_coefs = {} # keep outside logical
-    if inp.system.average:
-        # compute average density coefficients
-        if rank==0:
-            get_averages.build()
-        if parallel:
-            comm.Barrier()
-        # load average density coefficients
-        for spe in species:
-            av_coefs[spe] = np.load(os.path.join(saltedpath, "coefficients", "averages", f"averages_{spe}.npy"))
-
     if parallel:
         comm.Barrier()
 
@@ -68,6 +57,16 @@ def build():
     ), trainrangetot, fmt='%i')
     ntrain = round(inp.gpr.trainfrac*inp.gpr.Ntrain)
     trainrange = sorted(trainrangetot[:ntrain])
+
+    av_coefs = {} # keep outside logical
+    if inp.system.average:
+        # compute average density coefficients
+        if rank==0:
+            get_averages.build(trainrange)
+        if parallel:
+            comm.Barrier()
+        # load average density coefficients
+        av_coefs = get_averages.load(inp)
 
     """
     Calculate regression matrices in parallel or serial mode.

@@ -10,7 +10,7 @@ from ase.io import read
 from scipy import special
 
 from salted.constants import bohr2angs
-from salted import basis, sph_utils
+from salted import basis, get_averages, sph_utils
 from salted.cp2k.utils import compute_charge_and_dipole, scale_grad_coefs, read_local_pseudo
 from salted.sys_utils import ParseConfig, build_featomic_hyper_params, check_MPI_tasks_count, compute_Mcut, distribute_jobs, format_index_ranges
 
@@ -235,9 +235,7 @@ def build(lmax,nmax,lmax_max,weights,power_env_sparse,Mspe,Vmat,vfps,charge_inte
     
     # Load spherical averages if required
     if average:
-        av_coefs = {}
-        for spe in species:
-            av_coefs[spe] = np.load(os.path.join(saltedpath, "coefficients", "averages", f"averages_{spe}.npy"))
+        av_coefs = get_averages.load(inp)
     
     Tsize = 0
     for iat in range(natoms):

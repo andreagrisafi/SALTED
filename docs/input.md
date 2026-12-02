@@ -29,6 +29,7 @@ For all the path-related variables, the path can be either a relative path or an
 | `filename` | `str` | **Required** | An extended-XYZ file consisting of input structures. |
 | `species` | `list[str]` | **Required** | List of element species considered in the electron density expansion. |
 | `average` | `bool` | `True` | Whether we use averaged coefficients to set a baseline for the density. Normally this should be true, unless a density difference is learned. |
+| `average_scope` | `"train"` or `"all"` | `"train"` | With averaging enabled, fit the baseline on the structures used by the regression after applying `gpr.trainfrac`. Use `"all"` to reproduce legacy results. It includes held-out reference coefficients and is unsuitable for independent validation. |
 
 ### Information about QM training set generation `inp.qm`
 
