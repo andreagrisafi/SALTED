@@ -1,0 +1,28 @@
+# To create a conda environment for SALTED:
+#   conda env create -f conda_environment.yaml
+#   conda activate salted-py312
+# To install SALTED, run this in the package root dir:
+#   python -m pip install --no-deps --no-build-isolation -e .
+name: salted-py312
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.12.16
+  - openmpi=5.0.11
+  - ase=3.30.0
+  - h5py=3.16.0
+  - mpi4py=4.1.2
+  - numba=0.68.1
+  - numpy=2.5.5
+  - packaging=26.4
+  - pyscf=2.15.1
+  - pyyaml=6.0.3
+  - scipy=1.18.1
+  - sympy=1.14.0
+  - pip=26.2.2
+  - setuptools=84.2.1
+  - wheel=0.48.0
+  - pytest=9.2.0
+  - pip:
+      - featomic==0.6.7
