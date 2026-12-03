@@ -51,7 +51,7 @@ docs = [
 test = [
     "pytest",
 ]
-all = ["salted[docs,test]"]
+all = ["salted-gpr[docs,test]"]
 
 [project.urls]
 Homepage = "https://github.com/andreagrisafi/SALTED"
