@@ -749,7 +749,7 @@ class ParseConfig:
                     lambda inp, val: val in ("density", "density-response"),
                 ),  # salted target
                 "verbose": (False, False, bool, None),  # whether print verbose info
-                "seed": (False, 42, int, None),  # random seed
+                "seed": (False, 3, int, None),  # random seed
             },
             "system": {
                 "filename": (
