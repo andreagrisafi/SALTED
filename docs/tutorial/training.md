@@ -117,8 +117,9 @@ The minimization might take relatively long, and checkpoint files are stored at 
 The final GPR weights are stored in `regrdir_[inp.salted.saltedname]/M[inp.gpr.Menv]_zeta[inp.gpr.z]/weights_N[ntrain]_reg[log10(inp.gpr.regul)].npy`.
 Part of the training dataset is sampled for training, and their indexes are written to file `regrdir_[inp.salted.saltedname]/training_set_N[inp.gpr.Ntrain].txt`.
 
-With the default `inp.system.average_scope: train`, SALTED averages over every structure listed in that file and saves the per-species arrays in `regrdir_[inp.salted.saltedname]/averages_N[inp.gpr.Ntrain]/averages_<species>.npy`. Runs with the same training set share this baseline across values of `inp.gpr.trainfrac`.
-Use the same scope for training, validation, and prediction. For weights fitted with the legacy all-data baseline, set `inp.system.average_scope: all` to read the averages from `coefficients/averages/`.
+With the default `inp.system.average_scope: train`, SALTED averages over every structure listed in that file and saves the per-species arrays in `regrdir_[inp.salted.saltedname]/averages_N[inp.gpr.Ntrain]/averages_[species].npy`.
+Please use the same `inp.system.average_scope` for training, validation, and prediction.
+For model trained with previous all-data average, set `inp.system.average_scope: all` to read the averages from `coefficients/averages/`.
 
 ## Validation
 
