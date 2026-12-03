@@ -19,7 +19,7 @@ For all the path-related variables, the path can be either a relative path or an
 | `saltedname` | `str` | **Required** | A label to identify a particular SALTED setup. |
 | `saltedpath` | `str` | **Required** | Location of all files produced by SALTED. Either relative to the working directory or an absolute path. |
 | `saltedtype` | `str` | `density` | Option for selecting the type of SALTED target (`density` or `density-response`) |
-| `seed` | `int` | `42` | Random seed. Only implemented in parsing input; not implemented in the code. |
+| `seed` | `int` | `3` | Random seed. Used in selecting the training set, and the configurations to use in feature sparsification.  |
 | `verbose` | `bool` | `False` | Output verbosity. |
 
 ### System difinition `inp.system`

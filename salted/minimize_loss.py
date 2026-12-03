@@ -80,7 +80,7 @@ def build():
     if inp.gpr.trainsel == "sequential":
         trainrangetot = dataset[:Ntrain]
     elif inp.gpr.trainsel == "random":
-        random.Random(3).shuffle(dataset)
+        random.Random(inp.salted.seed).shuffle(dataset)
         trainrangetot = dataset[:Ntrain]
     else:
         raise ValueError(f"training set selection {inp.gpr.trainsel} not available!")
