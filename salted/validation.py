@@ -6,7 +6,7 @@ import time
 import numpy as np
 from scipy import sparse
 
-from salted import basis
+from salted import basis, get_averages
 from salted.constants import bohr2angs
 from salted.sys_utils import (
     ParseConfig,
@@ -94,9 +94,7 @@ def build():
 
     if average:
         # Load spherical averages 
-        av_coefs = {}
-        for spe in species:
-            av_coefs[spe] = np.load(os.path.join(saltedpath, "coefficients", "averages", f"averages_{spe}.npy"))
+        av_coefs = get_averages.load(inp)
 
     if qmcode=="cp2k":
         from ase.io import read

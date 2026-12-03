@@ -770,6 +770,12 @@ class ParseConfig:
                     bool,
                     None,
                 ),  # if bias the GPR by the average of predictions
+                "average_scope": (
+                    False,
+                    "train",
+                    str,
+                    lambda inp, val: val in {"train", "all"},
+                ),
             },
             "qm": {
                 "path2qm": (
