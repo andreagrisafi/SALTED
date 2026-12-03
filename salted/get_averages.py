@@ -9,10 +9,9 @@ def averages_dir(inp):
     saltedpath = inp.salted.saltedpath
     if inp.system.average_scope == "all":
         return osp.join(saltedpath, "coefficients", "averages")
-    ntrain = round(inp.gpr.trainfrac * inp.gpr.Ntrain)
     return osp.join(
         saltedpath, f"regrdir_{inp.salted.saltedname}",
-        f"M{inp.gpr.Menv}_zeta{inp.gpr.z}", f"averages_N{ntrain}",
+        f"averages_N{inp.gpr.Ntrain}",
     )
 
 
@@ -35,12 +34,10 @@ def build(trainrange=None):
     if inp.system.average_scope == "all":
         trainrange = range(ndata)
     elif trainrange is None:
-        trainrangetot = np.loadtxt(osp.join(
+        trainrange = np.loadtxt(osp.join(
             inp.salted.saltedpath, f"regrdir_{inp.salted.saltedname}",
             f"training_set_N{inp.gpr.Ntrain}.txt",
         ), dtype=int, ndmin=1)
-        ntrain = round(inp.gpr.trainfrac * inp.gpr.Ntrain)
-        trainrange = trainrangetot[:ntrain]
 
     avcoefs = {}
     nat_per_species = {}

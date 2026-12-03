@@ -83,7 +83,7 @@ def build():
     if average:
         # compute average density coefficients
         if rank == 0:
-            get_averages.build(trainrange)
+            get_averages.build(trainrangetot)
         if parallel:
             comm.Barrier()
         # load average density coefficients
