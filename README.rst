@@ -39,6 +39,12 @@ or the development version directly from GitHub:
 
    pip install git+https://github.com/andreagrisafi/SALTED.git
 
+To install SALTED from a checkout with the dependency versions tested on Linux x86-64
+with Python 3.12, follow the commands at the top of either environment file.
+Use `conda_environment.yaml <conda_environment.yaml>`_ to create the ``salted-py312``
+environment, which includes Open MPI, or use `requirements-linux-py312.txt <requirements-linux-py312.txt>`_
+in a Python 3.12 virtual environment with Open MPI installed on your system.
+
 Input file
 ----------
 SALTED input is provided in a :code:`inp.yaml` file, which is structured in the following sections:
