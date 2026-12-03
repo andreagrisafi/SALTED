@@ -38,12 +38,12 @@ def _read_cube(cube_path: str, natoms: int):
         lines = cubefile.readlines()
     nside = [int(lines[3].split()[0]), int(lines[4].split()[0]), int(lines[5].split()[0])]
     npoints = nside[0] * nside[1] * nside[2]
-    dx, dy, dz = float(lines[3].split()[1]), float(lines[4].split()[2]), float(lines[5].split()[3])
+    voxel = np.array([lines[i].split()[1:4] for i in (3, 4, 5)], dtype=float)  # full voxel vectors (bohr)
     origin = np.asarray(lines[2].split(), dtype=float)[1:4]
     rho = np.fromstring("".join(lines[6 + natoms:]), dtype=np.float64, sep=" ")
     if rho.size != npoints:
         raise ValueError(f"{cube_path}: inconsistent number of grid points ({rho.size} != {npoints})")
-    return rho, nside, (dx, dy, dz), origin
+    return rho, nside, voxel, origin
 
 
 def _periodic_offsets(periodicity: str, repmax: np.ndarray):
@@ -137,13 +137,15 @@ def reconstruct_one(inp, geom_idx: int) -> tuple[float, float]:
                 radial /= np.sqrt(inner)
                 interp_radial[(spe, l, n)] = interp1d(rvec, radial, kind="quadratic")
 
-    rho_qm, nside, (dx, dy, dz), origin = _read_cube(osp.join(conf_dir, CUBE_FNAME), natoms)
+    rho_qm, nside, voxel, origin = _read_cube(osp.join(conf_dir, CUBE_FNAME), natoms)
     nx, ny, nz = nside
     npoints = nx * ny * nz
+    cell = voxel * np.array([[nx], [ny], [nz]])  # cube's own lattice (rows), same frame as the grid
+    dV = abs(np.linalg.det(cell)) / npoints
+    heights = abs(np.linalg.det(cell)) / np.linalg.norm(np.cross(cell[[1, 2, 0]], cell[[2, 0, 1]]), axis=1)
 
-    grid_regular = np.transpose(
-        np.asarray(np.meshgrid(dx * np.arange(nx), dy * np.arange(ny), dz * np.arange(nz))), (2, 1, 3, 0)
-    ).reshape((npoints, 3))
+    ijk = np.stack(np.meshgrid(np.arange(nx), np.arange(ny), np.arange(nz), indexing="ij"), axis=-1)
+    grid_regular = ijk.reshape((npoints, 3)) @ voxel  # r = i a1/nx + j a2/ny + k a3/nz, cube (x-slowest) order
 
     rhor = np.zeros(npoints)
     iaux = 0
@@ -153,17 +155,14 @@ def reconstruct_one(inp, geom_idx: int) -> tuple[float, float]:
             repmax = np.zeros(3, int)
             if inp.qm.periodic != "0D":
                 for ix in range(3):
-                    nreps = math.ceil(rcuts[(spe, l)] / cell[ix, ix]) if cell[ix, ix] > 0 else 0
+                    nreps = math.ceil(rcuts[(spe, l)] / heights[ix]) + 1  # +1: atoms/grid points anywhere in (or just outside) the cell
                     repmax[ix] = max(nreps, 1)
             offsets = _periodic_offsets(inp.qm.periodic, repmax)
 
             for n in range(nmax[(spe, l)]):
                 coef = coefs[iaux:iaux + 2 * l + 1]
                 for ix, iy, iz in offsets:
-                    coord = coords[iat] - origin
-                    coord[0] += ix * cell[0, 0]
-                    coord[1] += iy * cell[1, 1]
-                    coord[2] += iz * cell[2, 2]
+                    coord = coords[iat] - origin + np.array([ix, iy, iz]) @ cell
                     dvec = grid_regular - coord
                     d2list = np.sum(dvec ** 2, axis=1)
                     indx = np.where(d2list <= rcuts[(spe, l)] ** 2)[0]
@@ -177,8 +176,8 @@ def reconstruct_one(inp, geom_idx: int) -> tuple[float, float]:
                     rhor[indx] += np.dot(coef, gto)
                 iaux += 2 * l + 1
 
-    nele = float(np.sum(rhor) * dx * dy * dz)
-    error_pct = float(np.sum(np.abs(rhor - rho_qm)) * dx * dy * dz / nele * 100.0) if nele != 0 else float("nan")
+    nele = float(np.sum(rhor) * dV)
+    error_pct = float(np.sum(np.abs(rhor - rho_qm)) * dV / nele * 100.0) if nele != 0 else float("nan")
 
     dirpath = osp.join(inp.salted.saltedpath, "cubes")
     os.makedirs(dirpath, exist_ok=True)
@@ -187,7 +186,7 @@ def reconstruct_one(inp, geom_idx: int) -> tuple[float, float]:
         print("Reconstructed electron density", file=cubef)
         print("CUBE FORMAT", file=cubef)
         print(natoms, origin[0], origin[1], origin[2], file=cubef)
-        metric = np.diag([dx, dy, dz])
+        metric = voxel  # full voxel vectors, so the written cube keeps the (possibly triclinic) grid
         for ix in range(3):
             print(nside[ix], metric[ix, 0], metric[ix, 1], metric[ix, 2], file=cubef)
         for iat in range(natoms):

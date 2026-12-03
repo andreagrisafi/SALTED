@@ -40,7 +40,6 @@ from salted.cp2k.utils import (
     build_contraction_matrix,
     build_gcutoff,
     get_basis_set_info_numba,
-    get_reciprocal_grid,
     get_w_prim,
     gto_rec,
     gto_rec_ewald,
@@ -72,6 +71,25 @@ from salted.sys_utils import (
 )
 
 UPF_Z_VALENCE_RE = re.compile(r'z_valence\s*=\s*"\s*([\d.eE+-]+)\s*"', re.IGNORECASE)
+
+
+def get_reciprocal_grid_cell(nx, ny, nz, cell):
+    """G-vectors (Cartesian, 1/bohr) of an nx*ny*nz FFT grid on a general cell (rows = lattice
+    vectors, bohr), in np.fft.fftn order, plus the integer FFT indices (m1, m2, m3) per G.
+    G = 2*pi * (m1 b1 + m2 b2 + m3 b3) with b = inv(cell).T, so it reduces to
+    salted.cp2k.utils.get_reciprocal_grid for an orthorhombic, axis-aligned cell."""
+    m1, m2, m3 = np.meshgrid(np.fft.fftfreq(nx, 1.0 / nx), np.fft.fftfreq(ny, 1.0 / ny),
+                             np.fft.fftfreq(nz, 1.0 / nz), indexing="ij")
+    mvec = np.stack((m1.ravel(), m2.ravel(), m3.ravel()), axis=-1)
+    Gvec = 2.0 * np.pi * mvec @ np.linalg.inv(cell).T
+    return Gvec, mvec
+
+
+def half_space_mask(mvec):
+    """Pick one G of every (G, -G) pair (plus G=0) from the integer indices, not from Cartesian
+    components (those are not exactly zero for rotated cells)."""
+    return ((mvec[:, 2] > 0) | ((mvec[:, 2] == 0) & (mvec[:, 1] > 0))
+            | ((mvec[:, 2] == 0) & (mvec[:, 1] == 0) & (mvec[:, 0] >= 0)))
 
 
 def read_pseudocharge(species: list[str], inp) -> dict[str, float]:
@@ -106,9 +124,9 @@ def read_cube(conf_dir: str, natoms: int):
     with open(cube_path) as cubefile:
         header = [cubefile.readline() for _ in range(6 + natoms)]
         line_ori, line_x, line_y, line_z = (header[i].split() for i in range(2, 6))
-        nx, dx = int(line_x[0]), float(line_x[1])
-        ny, dy = int(line_y[0]), float(line_y[2])
-        nz, dz = int(line_z[0]), float(line_z[3])
+        nx, ny, nz = int(line_x[0]), int(line_y[0]), int(line_z[0])
+        # full voxel vectors (bohr): rows of `voxel` -- NOT just the diagonal, cells may be triclinic/rotated
+        voxel = np.array([line_x[1:4], line_y[1:4], line_z[1:4]], dtype=float)
         origin = np.asarray(line_ori[1:4], dtype=float)
         npoints = nx * ny * nz
         rho = np.fromstring(cubefile.read(), dtype=np.float64, sep=" ")
@@ -116,7 +134,7 @@ def read_cube(conf_dir: str, natoms: int):
     if rho.size != npoints:
         raise ValueError(f"{cube_path}: inconsistent number of grid points ({rho.size} != {npoints})")
 
-    return rho.reshape((nx, ny, nz)), (nx, ny, nz), (dx, dy, dz), origin
+    return rho.reshape((nx, ny, nz)), (nx, ny, nz), voxel, origin
 
 
 def _basis_index_labels(ctx: "FitContext", geom_idx: int) -> list[tuple[int, str, int, int, int]]:
@@ -304,16 +322,13 @@ def fit_one(ctx: FitContext, geom_idx: int, rank: int) -> tuple[np.ndarray, np.n
         n_elec += ctx.pseudocharge[spe]
     ncoefs = sum(ctx.nbasis[spe] * ntype[spe] for spe in ctx.species)
 
-    rho_KS, (nx, ny, nz), (dx, dy, dz), origin = read_cube(conf_dir, natoms)
-    volume = (nx * dx) * (ny * dy) * (nz * dz)
-    cell = np.diag([nx * dx, ny * dy, nz * dz])
+    rho_KS, (nx, ny, nz), voxel, origin = read_cube(conf_dir, natoms)
+    cell = voxel * np.array([[nx], [ny], [nz]])
+    volume = abs(np.linalg.det(cell))
+    dV = volume / (nx * ny * nz)
 
-    Gvec = get_reciprocal_grid(nx, ny, nz, dx, dy, dz)
-    mask = (
-        (Gvec[:, 2] > 0)
-        | ((Gvec[:, 2] == 0) & (Gvec[:, 1] > 0))
-        | ((Gvec[:, 2] == 0) & (Gvec[:, 1] == 0) & (Gvec[:, 0] >= 0))
-    )
+    Gvec, mvec = get_reciprocal_grid_cell(nx, ny, nz, cell)
+    mask = half_space_mask(mvec)
     Gvec_half = Gvec[mask]
     if ctx.df_metric == "coulomb":
         Gvec_half = Gvec_half[1:]  # exclude G=0
@@ -329,7 +344,7 @@ def fit_one(ctx: FitContext, geom_idx: int, rank: int) -> tuple[np.ndarray, np.n
         gmax_ewald = 2.0 * np.pi / ctx.sigma_ewald
         gmax_ewald_idx = np.searchsorted(knorm_vec, gmax_ewald).astype(np.int64)
 
-    rho_KS_rec = np.fft.fftn(rho_KS).ravel() * dx * dy * dz
+    rho_KS_rec = np.fft.fftn(rho_KS).ravel() * dV
     rho_KS_rec = rho_KS_rec[mask]
     if ctx.df_metric == "coulomb":
         rho_KS_rec = rho_KS_rec[1:]
