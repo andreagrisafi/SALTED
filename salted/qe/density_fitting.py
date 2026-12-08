@@ -1,9 +1,8 @@
 """Quantum ESPRESSO adapter for SALTED's shared cube-density fitter.
 
-All Gaussian projection, overlap/Coulomb metrics, charge-constrained solution,
-MPI distribution, cube parsing and output serialization are maintained by
-``salted.cp2k.density_fitting``. QE contributes its cube filename, UPF data,
-and the Coulomb-metric electrostatic-energy diagnostic.
+Gaussian projection, overlap metrics, charge-constrained fitting, general-cell
+cube handling, and output serialization live in ``salted.density_fitting``.
+QE contributes its cube filename, UPF data, and electrostatic diagnostic.
 """
 
 import argparse
@@ -15,7 +14,7 @@ import time
 import numpy as np
 from ase.io import read
 
-from salted.cp2k.density_fitting import build_fit_context, fit_one, save_fit
+from salted.density_fitting import build_fit_context, fit_one, save_fit
 from salted.qe.electrostatic_energy import (
     fit_electrostatic_energies,
     format_electrostatics,
@@ -60,10 +59,18 @@ def read_upf_locals(species: list[str], inp) -> dict:
 def _basis_index_labels(ctx, geom_idx: int) -> list[tuple[int, str, int, int, int]]:
     labels = []
     for atom_idx, spe in enumerate(ctx.atomic_symbols[geom_idx]):
-        for l in range(ctx.lmax[spe] + 1):
-            for n in range(ctx.nmax[(spe, l)]):
-                for m in range(-l, l + 1):
-                    labels.append((atom_idx, spe, n, l, m))
+        for angular_momentum in range(ctx.lmax[spe] + 1):
+            for radial_idx in range(ctx.nmax[(spe, angular_momentum)]):
+                for magnetic_idx in range(-angular_momentum, angular_momentum + 1):
+                    labels.append(
+                        (
+                            atom_idx,
+                            spe,
+                            radial_idx,
+                            angular_momentum,
+                            magnetic_idx,
+                        )
+                    )
     return labels
 
 

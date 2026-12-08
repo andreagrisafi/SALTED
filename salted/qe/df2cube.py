@@ -1,9 +1,4 @@
-"""QE command-line adapter for SALTED's shared Gaussian cube reconstruction.
-
-The reconstruction mathematics, real spherical harmonics, periodic-image sums,
-cube parsing and cube writing are provided by ``salted.cp2k.df2cube`` because
-they depend on SALTED's auxiliary Gaussian basis, not on the DFT backend.
-"""
+"""QE adapter for SALTED's backend-independent cube reconstruction."""
 
 import argparse
 import os.path as osp
@@ -11,7 +6,7 @@ import os.path as osp
 import numpy as np
 from ase.io import read
 
-from salted.cp2k.df2cube import build as reconstruct_density
+from salted.df2cube import build as reconstruct_density
 from salted.qe.qe2cube import CUBE_FNAME
 from salted.qe.xyz2sys import STRUCTURE_FNAME
 from salted.sys_utils import ARGHELP_INDEX_STR, ParseConfig, detect_mpi, parse_index_str
@@ -20,7 +15,7 @@ RECONSTRUCTED_CUBE_SUFFIX = "_reconstructed.cube"
 
 
 def reconstruct_one(inp, geom_idx: int) -> None:
-    """Reconstruct one QE density using SALTED's backend-independent implementation."""
+    """Reconstruct one QE density using the shared implementation."""
     conf_dir = osp.join(inp.qm.path2qm, f"conf_{geom_idx + 1}")
     structure_path = osp.join(conf_dir, STRUCTURE_FNAME)
     reference_path = osp.join(conf_dir, CUBE_FNAME)

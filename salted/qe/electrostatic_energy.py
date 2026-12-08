@@ -71,9 +71,10 @@ import numpy as np
 from scipy.integrate import simpson
 from scipy.special import erf
 from ase.io import read as ase_read
+from ase.units import Bohr as ase_bohr
 
-from salted.constants import bohr2angs
-from salted.cp2k.utils import get_reciprocal_grid, get_w_prim
+from salted.cp2k.utils import get_w_prim
+from salted.density_fitting import build_gvec, read_density_cube
 from salted.qe.df2cube import RECONSTRUCTED_CUBE_SUFFIX
 from salted.qe.qe2cube import CUBE_FNAME
 from salted.qe.xyz2sys import STRUCTURE_FNAME
@@ -277,49 +278,24 @@ def format_electrostatics(conf_n: int, energies: dict, verbose: bool) -> str:
     return "\n".join(lines)
 
 
-def _read_cube(cube_path: str, natoms: int):
-    """Same raw cube parsing as `salted.qe.df2cube`/`salted.qe.density_fitting`, taking an
-    explicit path (both the fitted-density and true-density cubes are read through this)."""
-    with open(cube_path) as cubefile:
-        lines = cubefile.readlines()
-    nside = [int(lines[3].split()[0]), int(lines[4].split()[0]), int(lines[5].split()[0])]
-    npoints = nside[0] * nside[1] * nside[2]
-    dx, dy, dz = float(lines[3].split()[1]), float(lines[4].split()[2]), float(lines[5].split()[3])
-    origin = np.asarray(lines[2].split(), dtype=float)[1:4]
-    rho = np.fromstring("".join(lines[6 + natoms:]), dtype=np.float64, sep=" ")
-    if rho.size != npoints:
-        raise ValueError(f"{cube_path}: inconsistent number of grid points ({rho.size} != {npoints})")
-    return rho, nside, (dx, dy, dz), origin
-
-
-def get_half_sphere_g(nx, ny, nz, dx, dy, dz):
-    """Half-sphere G != 0 set + matching rho_fit(G) extraction mask, consistent with the
-    G=0-dropping convention used for E_ee/E_nn elsewhere in this pipeline (same mask as
-    `salted.qe.density_fitting.fit_one`'s coulomb-metric branch)."""
-    Gvec = get_reciprocal_grid(nx, ny, nz, dx, dy, dz)
-    mask = (
-        (Gvec[:, 2] > 0) |
-        ((Gvec[:, 2] == 0) & (Gvec[:, 1] > 0)) |
-        ((Gvec[:, 2] == 0) & (Gvec[:, 1] == 0) & (Gvec[:, 0] >= 0)))
-    Gvec_half = Gvec[mask][1:]
-    knorm_vec = np.linalg.norm(Gvec_half, axis=1)
-    return Gvec_half, knorm_vec, mask
-
-
-def compute_e_en(rho_grid, nside, d, atomic_symbols, rel_coords, upf_data, mesh_decimation=1):
+def compute_e_en(
+    rho_grid,
+    nside,
+    voxel,
+    atomic_symbols,
+    rel_coords,
+    upf_data,
+    mesh_decimation=1,
+):
     """E_en = -<rho_fit | V_ion>, V_ion built exactly as QE builds its own local pseudopotential
     in reciprocal space (see compute_vloc_of_g). `mesh_decimation` keeps every Nth point of each
     species' UPF radial mesh -- used only by --check-convergence to test radial-quadrature
     convergence (N=1 is the full, intended resolution)."""
-    nx, ny, nz = nside
-    dx, dy, dz = d
-    volume = (nx * dx) * (ny * dy) * (nz * dz)
-
-    rho_grid_3d = rho_grid.reshape((nx, ny, nz))
-    rho_fit_rec_full = np.fft.fftn(rho_grid_3d).ravel() * dx * dy * dz
-
-    Gvec_half, knorm_vec, mask = get_half_sphere_g(nx, ny, nz, dx, dy, dz)
-    rho_fit_rec = rho_fit_rec_full[mask][1:]
+    nside = tuple(int(n) for n in nside)
+    dV = abs(float(np.linalg.det(voxel)))
+    volume = dV * float(np.prod(nside))
+    Gvec_half, knorm_vec, gidx = build_gvec(nside, voxel, "coulomb")
+    rho_fit_rec = np.fft.fftn(rho_grid.reshape(nside)).ravel()[gidx] * dV
 
     v_ion_rec = ion_local_potential_rec(
         upf_data,
@@ -346,11 +322,10 @@ def energy_for_one(inp, geom_idx: int, upf_data: dict, check_convergence: bool, 
 
     atoms = ase_read(osp.join(conf_dir, STRUCTURE_FNAME))
     atomic_symbols = atoms.get_chemical_symbols()
-    coords = atoms.get_positions() / bohr2angs
-    natoms = len(atomic_symbols)
+    coords = atoms.get_positions() / ase_bohr
 
     cube_path = osp.join(inp.salted.saltedpath, "cubes", f"conf_{conf_n}{RECONSTRUCTED_CUBE_SUFFIX}")
-    rho_grid, nside, d, origin = _read_cube(cube_path, natoms)
+    rho_grid, nside, voxel, origin = read_density_cube(cube_path)
     rel_coords = coords - origin
 
     c = np.load(osp.join(inp.salted.saltedpath, "coefficients", f"coefficients_conf{geom_idx}.npy"))
@@ -364,20 +339,45 @@ def energy_for_one(inp, geom_idx: int, upf_data: dict, check_convergence: bool, 
     e_nn = float(EWALD_RE.search(text).group(1)) / 2.0
     e_hartree_qe_ha = float(HARTREE_RE.search(text).group(1)) / 2.0
 
-    e_en = compute_e_en(rho_grid, nside, d, atomic_symbols, rel_coords, upf_data)
+    e_en = compute_e_en(
+        rho_grid, nside, voxel, atomic_symbols, rel_coords, upf_data
+    )
     e_total = e_ee + e_en + e_nn
 
     result = {"conf_n": conf_n, "e_ee": e_ee, "e_en": e_en, "e_nn": e_nn, "e_total": e_total}
 
     if check_convergence:
-        result["e_en_2x"] = compute_e_en(rho_grid, nside, d, atomic_symbols, rel_coords, upf_data, mesh_decimation=2)
-        result["e_en_4x"] = compute_e_en(rho_grid, nside, d, atomic_symbols, rel_coords, upf_data, mesh_decimation=4)
+        result["e_en_2x"] = compute_e_en(
+            rho_grid,
+            nside,
+            voxel,
+            atomic_symbols,
+            rel_coords,
+            upf_data,
+            mesh_decimation=2,
+        )
+        result["e_en_4x"] = compute_e_en(
+            rho_grid,
+            nside,
+            voxel,
+            atomic_symbols,
+            rel_coords,
+            upf_data,
+            mesh_decimation=4,
+        )
 
     if compare_true_density:
         true_cube_path = osp.join(conf_dir, CUBE_FNAME)
-        rho_true, nside_t, d_t, origin_t = _read_cube(true_cube_path, natoms)
+        rho_true, nside_t, voxel_t, origin_t = read_density_cube(true_cube_path)
         rel_coords_t = coords - origin_t
-        e_en_true = compute_e_en(rho_true, nside_t, d_t, atomic_symbols, rel_coords_t, upf_data)
+        e_en_true = compute_e_en(
+            rho_true,
+            nside_t,
+            voxel_t,
+            atomic_symbols,
+            rel_coords_t,
+            upf_data,
+        )
         e_total_true = e_hartree_qe_ha + e_en_true + e_nn
         result["e_en_true"] = e_en_true
         result["e_total_true"] = e_total_true
