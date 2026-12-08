@@ -2,8 +2,8 @@
 
 All Gaussian projection, overlap/Coulomb metrics, charge-constrained solution,
 MPI distribution, cube parsing and output serialization are maintained by
-``salted.cp2k.density_fitting``.  QE contributes only its cube filename and UPF
-valence-charge source.
+``salted.cp2k.density_fitting``. QE contributes its cube filename, UPF data,
+and the Coulomb-metric electrostatic-energy diagnostic.
 """
 
 import argparse
@@ -16,6 +16,11 @@ import numpy as np
 from ase.io import read
 
 from salted.cp2k.density_fitting import build_fit_context, fit_one, save_fit
+from salted.qe.electrostatic_energy import (
+    fit_electrostatic_energies,
+    format_electrostatics,
+    parse_upf_local,
+)
 from salted.qe.qe2cube import CUBE_FNAME
 from salted.sys_utils import (
     ARGHELP_INDEX_STR,
@@ -41,6 +46,15 @@ def read_pseudocharge(species: list[str], inp) -> dict[str, float]:
             raise ValueError(f"Could not find z_valence in {upf_path}")
         pseudocharge[spe] = float(match.group(1))
     return pseudocharge
+
+
+def read_upf_locals(species: list[str], inp) -> dict:
+    """Read the local UPF potential needed by the QE energy diagnostic."""
+    pseudo_map = inp.qm.pseudopotentials.to_dict()
+    return {
+        spe: parse_upf_local(osp.join(inp.qm.pseudo_dir, pseudo_map[spe]))
+        for spe in species
+    }
 
 
 def _basis_index_labels(ctx, geom_idx: int) -> list[tuple[int, str, int, int, int]]:
@@ -100,7 +114,12 @@ def main(geom_indexes: list[int] | None) -> None:
         check_MPI_tasks_count(comm, len(indexes), "configurations")
     my_indexes = distribute_jobs(comm, indexes)
 
-    pseudocharge = read_pseudocharge(inp.system.species, inp)
+    if inp.qm.dfmetric == "coulomb":
+        upf_local = read_upf_locals(inp.system.species, inp)
+        pseudocharge = {spe: data[2] for spe, data in upf_local.items()}
+    else:
+        upf_local = None
+        pseudocharge = read_pseudocharge(inp.system.species, inp)
     ctx = build_fit_context(inp, pseudocharge)
     started = time.time()
 
@@ -126,6 +145,30 @@ def main(geom_indexes: list[int] | None) -> None:
                 f"[conf {geom_idx + 1}] cond(S) = {condition:.3e}{warning}", flush=True
             )
         save_fit(inp, geom_idx, result)
+
+        if upf_local is not None:
+            energy_started = time.time()
+            try:
+                energies = fit_electrostatic_energies(
+                    ctx, result, geom_idx, upf_local
+                )
+            except Exception as exc:
+                print(
+                    f"[conf {geom_idx + 1}] WARNING: electrostatic energy "
+                    f"evaluation failed ({exc}); fit is unaffected",
+                    flush=True,
+                )
+            else:
+                print(
+                    format_electrostatics(geom_idx + 1, energies, inp.salted.verbose),
+                    flush=True,
+                )
+            if inp.salted.verbose:
+                print(
+                    f"[conf {geom_idx + 1}] time to compute electrostatic energy: "
+                    f"{time.time() - energy_started:.2f}s",
+                    flush=True,
+                )
 
     if inp.salted.verbose:
         print(

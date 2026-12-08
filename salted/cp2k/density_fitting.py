@@ -81,6 +81,7 @@ class FitResult:
     gidx: np.ndarray
     Gvec_half: np.ndarray
     knorm_vec: np.ndarray
+    rho_ks_rec: np.ndarray
     pwc_prim_re: object
     pwc_prim_im: object
     contraction: np.ndarray
@@ -323,6 +324,7 @@ def fit_one(
         gidx=gidx,
         Gvec_half=Gvec_half,
         knorm_vec=knorm_vec,
+        rho_ks_rec=rho_ks_rec,
         pwc_prim_re=pwc_prim_re,
         pwc_prim_im=pwc_prim_im,
         contraction=contraction,
