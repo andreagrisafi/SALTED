@@ -138,7 +138,7 @@ def build(dryrun: bool = False, force_overwrite: bool = False):
                     osp.join(bdir, f"{spe}-{inp.qm.dfbasis}-contra-L{l}.dat"),
                     contra[(spe, l)],
                 )
-        BasisClient(data_fpath=inp.qm.dfbasis_file).write(
+        BasisClient(data_fpath=inp.qm.dfbasis_file).write_to_yaml(
             inp.qm.dfbasis, basis_data, force_overwrite
         )
 

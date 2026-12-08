@@ -10,6 +10,7 @@ from dataclasses import dataclass
 
 import numpy as np
 from ase.io.cube import read_cube as ase_read_cube
+from ase.units import Bohr as ase_bohr
 
 from salted.constants import bohr2angs
 from salted.cp2k.utils import (
@@ -98,7 +99,11 @@ def read_density_cube(
     with open(path) as handle:
         cube = ase_read_cube(handle, read_data=True)
     density = np.asarray(cube["data"], dtype=np.float64)
-    spacing = np.asarray(cube["spacing"], dtype=float) / bohr2angs
+    # ASE's cube reader converts the header from Bohr with ase.units.Bohr.
+    # Invert that conversion with the same constant: SALTED's bohr2angs differs
+    # in the tenth decimal place, and using it here perturbs the cell volume and
+    # therefore every fitted coefficient.
+    spacing = np.asarray(cube["spacing"], dtype=float) / ase_bohr
     off_diagonal = spacing - np.diag(np.diag(spacing))
     if not np.allclose(off_diagonal, 0.0, atol=1.0e-12):
         raise ValueError(
@@ -107,7 +112,7 @@ def read_density_cube(
     dr = np.diag(spacing)
     if np.any(dr <= 0.0):
         raise ValueError(f"{path}: cube grid spacings must be positive, got {dr}")
-    origin = np.asarray(cube["origin"], dtype=float) / bohr2angs
+    origin = np.asarray(cube["origin"], dtype=float) / ase_bohr
     return density, tuple(int(n) for n in density.shape), dr, origin
 
 
