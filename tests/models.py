@@ -122,7 +122,7 @@ _SPECS = [
         check_mpi=True,
         inp={
             "salted": {"saltedname": "test", "saltedpath": "./", "verbose": True},
-            "system": {"filename": "./water_monomers_100.xyz", "species": ["H", "O"]},
+            "system": {"filename": "./water_monomers_100.xyz", "species": ["H", "O"], "average_scope": "all"},
             "qm": {"path2qm": "./", "qmcode": "aims", "dfbasis": "FHI-aims-light"},
             "prediction": {"filename": "./water_dimers_10.xyz", "predname": "prediction"},
             "descriptor": DESCRIPTOR_TEMPLATE,
@@ -182,7 +182,7 @@ _SPECS = [
         check_mpi=True,
         inp={
             "salted": {"saltedname": "test", "saltedpath": "./", "verbose": True},
-            "system": {"filename": "./water_monomers_100.xyz", "species": ["H", "O"]},
+            "system": {"filename": "./water_monomers_100.xyz", "species": ["H", "O"], "average_scope": "all"},
             "qm": {
                 "path2qm": "./",
                 "qmcode": "cp2k",
@@ -219,7 +219,7 @@ _SPECS = [
         nconf=100,
         inp={
             "salted": {"saltedname": "test", "saltedpath": "./", "verbose": True},
-            "system": {"filename": "./water_monomers_100.xyz", "species": ["H", "O"]},
+            "system": {"filename": "./water_monomers_100.xyz", "species": ["H", "O"], "average_scope": "all"},
             "qm": {
                 "path2qm": "./",
                 "qmcode": "pyscf",

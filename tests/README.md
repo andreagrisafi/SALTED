@@ -93,6 +93,8 @@ For `cp2k_density` the validation step also derives electrostatic observables fr
 
 CI fetches only the dataset directories it needs and caches them by upstream HEAD. It always passes `--require-datasets`, so a missing dataset fails the job rather than silently skipping, unlike local runs.
 
+Before publishing a release, go to **Actions → CI → Run workflow** on GitHub, select the branch containing the release candidate, and enable `release-check` to run all four integration suites on each Python version from 3.10 through 3.14.
+
 ## Adding a model
 
 1. a `ModelSpec` in [`tests/models.py`](models.py): dataset directory, marker, `inp.yaml`, calibrated `validation_rmse_threshold`

@@ -749,7 +749,7 @@ class ParseConfig:
                     lambda inp, val: val in ("density", "density-response"),
                 ),  # salted target
                 "verbose": (False, False, bool, None),  # whether print verbose info
-                "seed": (False, 42, int, None),  # random seed
+                "seed": (False, 3, int, None),  # random seed
             },
             "system": {
                 "filename": (
@@ -770,6 +770,12 @@ class ParseConfig:
                     bool,
                     None,
                 ),  # if bias the GPR by the average of predictions
+                "average_scope": (
+                    False,
+                    "train",
+                    str,
+                    lambda inp, val: val in {"train", "all"},
+                ),
             },
             "qm": {
                 "path2qm": (
@@ -965,9 +971,9 @@ class ParseConfig:
                 ),  # if shuffle the training set
                 "sparse_algorithm": (
                     False,
-                    "numba",
+                    "dense_blocks",
                     str,
-                    lambda inp, val: val in ("dense", "omp_sparse", "numba"),
+                    lambda inp, val: val in ("dense", "omp_sparse", "numba", "dense_blocks"),
                 ),
                 "Mcut": (
                     False,
