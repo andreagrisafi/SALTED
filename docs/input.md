@@ -19,7 +19,7 @@ For all the path-related variables, the path can be either a relative path or an
 | `saltedname` | `str` | **Required** | A label to identify a particular SALTED setup. |
 | `saltedpath` | `str` | **Required** | Location of all files produced by SALTED. Either relative to the working directory or an absolute path. |
 | `saltedtype` | `str` | `density` | Option for selecting the type of SALTED target (`density` or `density-response`) |
-| `seed` | `int` | `42` | Random seed. Only implemented in parsing input; not implemented in the code. |
+| `seed` | `int` | `3` | Random seed. Used in selecting the training set, and the configurations to use in feature sparsification.  |
 | `verbose` | `bool` | `False` | Output verbosity. |
 
 ### System difinition `inp.system`
@@ -29,6 +29,7 @@ For all the path-related variables, the path can be either a relative path or an
 | `filename` | `str` | **Required** | An extended-XYZ file consisting of input structures. |
 | `species` | `list[str]` | **Required** | List of element species considered in the electron density expansion. |
 | `average` | `bool` | `True` | Whether we use averaged coefficients to set a baseline for the density. Normally this should be true, unless a density difference is learned. |
+| `average_scope` | `"train"` or `"all"` | `"train"` | With `inp.system.average` enabled, average the $l=0$ coefficients over the full `inp.gpr.Ntrain` training set. Use `"all"` to use all available structures for legacy results. |
 
 ### Information about QM training set generation `inp.qm`
 
@@ -85,7 +86,7 @@ Remember to set `inp.predict` if one wants to predict densities.
 | `gradtol` | `float` | `1e-5` | Minimum gradient norm tolerance for CG minimization. |
 | `restart` | `bool` | `False` | Whether to restart from previous minimization checkpoint. |
 | `trainsel` | `Literal["sequential"] \| Literal["random"]` | `"random"` | Select the training set at random or sequentially from the entire dataset. |
-| `sparse_algorithm` | `Literal["dense"] \| Literal["numba"] \| Literal["omp_sparse"]` | `"numba"` | The algorithm to compute Hessian matrices using RKHS vector sparsity. `"numba"` uses JIT-compiled kernels (default). `"omp_sparse"` uses OpenMP Fortran extensions (requires `make`; falls back to `"numba"` if unavailable). `"dense"` disables sparse operations. |
+| `sparse_algorithm` | `Literal["dense"] \| Literal["numba"] \| Literal["omp_sparse"] \| Literal["dense_blocks"]` | `"dense_blocks"` | The algorithm used by `hessian_matrix` to compute the Hessian matrices. This is a performance setting: all options give the same results, only speed and memory use differ.`"dense_blocks"` uses fast dense matrix products and adds the results directly into the regression matrix, it is usually the fastest option and needs the least memory on large systems (default, it falls back to `"numba"` if the RKHS vectors do not have the expected structure). `"numba"` uses JIT-compiled kernels and sparse products. `"omp_sparse"` uses OpenMP Fortran extensions (requires `make`, falls back to `"numba"` if unavailable). `"dense"` ignores sparsity and works with full matrices. |
 | `Mcut` | `Literal["fixed"] \| Literal["gaussian"] \| list[int]` | `"fixed"` | Per-`lam` truncation of the sparsified atomic environments used as the RKHS basis. `"fixed"` keeps all `Menv` environments at every `lam`. `"gaussian"` uses `round(Menv * exp(-0.05 * lam**2))`. `list[int]` of length `>= max(lmax)+1` gives explicit per-`lam` counts. NB: all modes share the same on-disk storage cache layout; switching modes overwrites previously generated files. |
 
 !!! note "Tuning the Numba cache budget for Hessian computation"

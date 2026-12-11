@@ -1,6 +1,7 @@
 import os
 import os.path as osp
 import random
+import sys
 import time
 
 import numpy as np
@@ -14,6 +15,7 @@ from salted.sys_utils import (
     distribute_jobs,
     format_index_ranges,
     get_atom_idx,
+    load_overlap,
     read_system,
 )
 
@@ -43,26 +45,9 @@ def build():
 
     atom_per_spe, natoms_per_spe = get_atom_idx(ndata, natoms, species, atomic_symbols)
 
-    # load average density coefficients if needed
-    if average:
-        # compute average density coefficients
-        if rank == 0:
-            get_averages.build()
-        if parallel:
-            comm.Barrier()
-        # load average density coefficients
-        av_coefs = {}
-        for spe in species:
-            av_coefs[spe] = np.load(
-                os.path.join(
-                    saltedpath, "coefficients", "averages", f"averages_{spe}.npy"
-                )
-            )
-
     dirpath = os.path.join(saltedpath, rdir, f"M{Menv}_zeta{zeta}")
-    if rank == 0:
-        if not os.path.exists(dirpath):
-            os.makedirs(dirpath, exist_ok=True)
+    if rank == 0 and not os.path.exists(dirpath):
+        os.makedirs(dirpath, exist_ok=True)
     if parallel:
         comm.Barrier()
 
@@ -74,12 +59,12 @@ def build():
                 f"than are present in the input data {ndata=}."
             )
         else:
-            exit()
+            sys.exit()
     dataset = list(range(ndata))
     if inp.gpr.trainsel == "sequential":
         trainrangetot = dataset[:Ntrain]
     elif inp.gpr.trainsel == "random":
-        random.Random(3).shuffle(dataset)
+        random.Random(inp.salted.seed).shuffle(dataset)
         trainrangetot = dataset[:Ntrain]
     else:
         raise ValueError(f"training set selection {inp.gpr.trainsel} not available!")
@@ -91,17 +76,26 @@ def build():
         )
     # trainrangetot = np.loadtxt("training_set.txt",int)
 
-    # Distribute structures to tasks
     ntraintot = round(inp.gpr.trainfrac * Ntrain)
+    trainrange = trainrangetot[:ntraintot]
 
+    # load average density coefficients if needed
+    if average:
+        # compute average density coefficients
+        if rank == 0:
+            get_averages.build(trainrangetot)
+        if parallel:
+            comm.Barrier()
+        # load average density coefficients
+        av_coefs = get_averages.load(inp)
+
+    # Distribute structures to tasks
     if parallel:
         check_MPI_tasks_count(comm, ntraintot, "training structures")
-        trainrange = distribute_jobs(comm, trainrangetot[:ntraintot])
+        trainrange = distribute_jobs(comm, trainrange)
         if inp.salted.verbose:
             print(f"Task {rank} handles the following structures: {format_index_ranges(trainrange,True)}", flush=True)
-    else:
-        trainrange = trainrangetot[:ntraintot]
-    ntrain = int(len(trainrange))
+    ntrain = len(trainrange)
 
     def loss_func(weights, ovlp_list, psi_list):
         """Given the weight-vector of the RKHS, compute the gradient of the electron-density loss function."""
@@ -300,7 +294,7 @@ def build():
 
         totsize = psi_list[0].shape[1]
 
-        Ad = np.zeros((totsize))
+        Ad = np.zeros(totsize)
 
         if saltedtype=="density":
 
@@ -331,7 +325,7 @@ def build():
     psi_list = []
     for iconf in trainrange:
         ovlp_list.append(
-            np.load(osp.join(saltedpath, "overlaps", f"overlap_conf{iconf}.npy"))
+            load_overlap(osp.join(saltedpath, "overlaps", f"overlap_conf{iconf}.npy"))
         )
         # load feature vector as a scipy sparse object
         if saltedtype=="density":
@@ -439,7 +433,7 @@ def build():
             loss = loss_func(w, ovlp_list, psi_list)
             if loss>loss_old:
                 if rank == 0:
-                    print(f"WARNING: loss function increased, search direction reset as the steepest descent.")
+                    print("WARNING: loss function increased, search direction reset as the steepest descent.")
                 r = -grad_func(w, ovlp_list, psi_list)
                 if rank == 0:
                     print(f"step {i+1}, gradient norm: {np.linalg.norm(r):.3e}, loss: {loss:.3e}", flush=True)

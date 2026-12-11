@@ -9,7 +9,7 @@ from ase.data import atomic_numbers
 from ase.io import read
 from scipy import special
 
-from salted import basis, sph_utils
+from salted import basis, get_averages, sph_utils
 from salted.sph_utils import equicombnonorm, antiequicombnonorm, kernelequicomb, kernelnorm
 from salted.sys_utils import (
     PLACEHOLDER,
@@ -163,9 +163,7 @@ def build():
 
         # Load spherical averages if required
         if average:
-            av_coefs = {}
-            for spe in species:
-                av_coefs[spe] = np.load(os.path.join(saltedpath, "coefficients", "averages", f"averages_{spe}.npy"))
+            av_coefs = get_averages.load(inp)
 
         # Compute equivariant descriptors for each lambda value entering the SPH expansion of the electron density
         pvec = {}

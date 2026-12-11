@@ -27,11 +27,23 @@ References
 
 Installation
 ------------
-Install SALTED directly from GitHub:
+Install SALTED from PyPI (Python 3.10 to 3.14; the import name stays :code:`salted`):
+
+.. code:: bash
+
+   pip install salted-gpr
+
+or the development version directly from GitHub:
 
 .. code:: bash
 
    pip install git+https://github.com/andreagrisafi/SALTED.git
+
+To install SALTED from a checkout with the dependency versions tested on Linux x86-64
+with Python 3.12, follow the commands at the top of either environment file.
+Use `conda_environment.yaml <conda_environment.yaml>`_ to create the ``salted-py312``
+environment, which includes Open MPI, or use `requirements-linux-py312.txt <requirements-linux-py312.txt>`_
+in a Python 3.12 virtual environment with Open MPI installed on your system.
 
 Input file
 ----------
