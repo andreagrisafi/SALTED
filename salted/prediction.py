@@ -21,6 +21,7 @@ from salted.sys_utils import (
     distribute_jobs,
     format_index_ranges,
     get_atom_idx,
+    get_dfbasis_dirs,
     get_feats_projs,
     get_feats_projs_response,
     read_system,
@@ -62,7 +63,8 @@ def build():
 
     comm, size, rank, parallel = detect_mpi()
 
-    species, lmax, nmax, lmax_max, nnmax, ndata, atomic_symbols, atomic_coords, natoms, natmax = read_system(filename_pred, inp.system.species, inp.qm.dfbasis)
+    dfbasis, dfbasis_file, cdir, _ = get_dfbasis_dirs(inp)  # get the directory where the density-fitting basis and the coefficients are stored
+    species, lmax, nmax, lmax_max, nnmax, ndata, atomic_symbols, atomic_coords, natoms, natmax = read_system(filename_pred, inp.system.species, dfbasis, dfbasis_file)
     atom_idx, natom_dict = get_atom_idx(ndata,natoms,species,atomic_symbols)
 
     if rank == 0:
@@ -93,7 +95,7 @@ def build():
 
     if qmcode=="cp2k":
         # Initialize calculation of density/density-response moments
-        charge_integrals,dipole_integrals = init_moments(inp,species,lmax,nmax,rank)
+        charge_integrals,dipole_integrals = init_moments(inp, species, lmax, nmax, rank, dfbasis=dfbasis)
 
     # base directory path for this prediction
     pdir = osp.join(
@@ -165,7 +167,7 @@ def build():
         if average:
             av_coefs = {}
             for spe in species:
-                av_coefs[spe] = np.load(os.path.join(saltedpath, "coefficients", "averages", f"averages_{spe}.npy"))
+                av_coefs[spe] = np.load(os.path.join(saltedpath, cdir, "averages", f"averages_{spe}.npy"))
 
         # Compute equivariant descriptors for each lambda value entering the SPH expansion of the electron density
         pvec = {}

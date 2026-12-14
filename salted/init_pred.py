@@ -8,7 +8,7 @@ import numpy as np
 from scipy import special
 
 from salted.basis_client import BasisClient
-from salted.sys_utils import ParseConfig, get_feats_projs
+from salted.sys_utils import ParseConfig, get_dfbasis_dirs, get_feats_projs
 
 def build(rank):
 
@@ -24,7 +24,8 @@ def build(rank):
     sparsify = True if inp.descriptor.sparsify.ncut > 0 else False
   
     # read basis
-    [lmax,nmax] = BasisClient(data_fpath=inp.qm.dfbasis_file).read(inp.qm.dfbasis)
+    dfbasis, dfbasis_file, _, _ = get_dfbasis_dirs(inp) # get basis file path
+    [lmax,nmax] = BasisClient(data_fpath=dfbasis_file).read(dfbasis)
     llist = []
     nlist = []
     for spe in species:
@@ -38,7 +39,7 @@ def build(rank):
     if inp.qm.qmcode=="cp2k":
         # Initialize calculation of density/density-response moments
         from salted.cp2k.utils import init_moments
-        charge_integrals,dipole_integrals = init_moments(inp,species,lmax,nmax,rank)
+        charge_integrals,dipole_integrals = init_moments(inp, species, lmax, nmax, rank, dfbasis=dfbasis)
 
     loadstart = time.time()
    

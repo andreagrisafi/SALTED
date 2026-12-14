@@ -70,19 +70,20 @@ def get_dfbasis_dirs(inp):
     return dfbasis, dfbasis_file, "coefficients_lr", "overlaps_lr"
 
 
-def read_system(filename: str = None, spelist: list[str] = None, dfbasis: str = None):
+def read_system(filename: str = None, spelist: list[str] = None, dfbasis: str = None, dfbasis_file: str = None):
     """read a geometry file and return the formatted information
 
     Args:
         filename (str, optional): geometry file. Defaults to None.
         spelist (list[str], optional): list of species. Defaults to None.
         dfbasis (str, optional): density fitting basis. Defaults to None.
+        dfbasis_file (str, optional): basis dataset file holding dfbasis. Defaults to inp.qm.dfbasis_file.
 
     Notes:
         By default (all parameters are None), it reads the geometry file for training dataset,
         with the basis of get_dfbasis_dirs (the LR basis if inp.lr.enabled).
         If one wants to read other files, please specify all the parameters (filename, spelist, dfbasis),
-        the basis is then read from inp.qm.dfbasis_file.
+        the basis is then read from dfbasis_file (default inp.qm.dfbasis_file).
 
     Returns:
         speclist (list[str]): list of species
@@ -103,7 +104,8 @@ def read_system(filename: str = None, spelist: list[str] = None, dfbasis: str = 
         spelist = inp.system.species
         dfbasis, dfbasis_file, _, _ = get_dfbasis_dirs(inp)
     elif (filename is not None) and (spelist is not None) and (dfbasis is not None):
-        dfbasis_file = inp.qm.dfbasis_file
+        if dfbasis_file is None:
+            dfbasis_file = inp.qm.dfbasis_file
     else:
         raise ValueError(
             "Invalid parameters, should be either all None or all not None, "
