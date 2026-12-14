@@ -3,13 +3,14 @@ import sys
 import numpy as np
 import os.path as osp
 
-from salted.sys_utils import ParseConfig, read_system
+from salted.sys_utils import ParseConfig, get_dfbasis_dirs, read_system
 
 def build():
 
     inp = ParseConfig().parse_input()
 
     spelist, lmax, nmax, llmax, nnmax, ndata, atomic_symbols, atomic_coords, natoms, natmax = read_system()
+    _, _, cdir, _ = get_dfbasis_dirs(inp) # get the directory where the coefficients are stored
 
     avcoefs = {}
     nat_per_species = {}
@@ -20,7 +21,7 @@ def build():
     print("computing averages...")
     for iconf in range(ndata):
         atoms = atomic_symbols[iconf]
-        coefs = np.load(os.path.join(inp.salted.saltedpath, "coefficients", f"coefficients_conf{iconf}.npy"))
+        coefs = np.load(os.path.join(inp.salted.saltedpath, cdir, f"coefficients_conf{iconf}.npy"))
         i = 0
         for iat in range(natoms[iconf]):
             spe = atoms[iat]
@@ -32,13 +33,13 @@ def build():
                            avcoefs[spe][n] += coefs[i]
                         i += 1
 
-    adir = os.path.join(inp.salted.saltedpath, "coefficients", "averages")
+    adir = os.path.join(inp.salted.saltedpath, cdir, "averages")
     if not osp.exists(adir):
         os.mkdir(adir)
 
     for spe in spelist:
         avcoefs[spe] /= nat_per_species[spe]
-        np.save(os.path.join(inp.salted.saltedpath, "coefficients", "averages", f"averages_{spe}.npy"), avcoefs[spe])
+        np.save(os.path.join(inp.salted.saltedpath, cdir, "averages", f"averages_{spe}.npy"), avcoefs[spe])
 
     return
 

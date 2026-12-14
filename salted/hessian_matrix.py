@@ -14,6 +14,7 @@ from salted.sys_utils import (
     distribute_jobs,
     format_index_ranges,
     get_atom_idx,
+    get_dfbasis_dirs,
     load_overlap,
     read_system,
 )
@@ -29,6 +30,7 @@ def build():
     species, lmax, nmax, llmax, nnmax, ndata, atomic_symbols, atomic_coords, natoms, natmax = read_system()
 
     rdir = f"regrdir_{saltedname}"
+    _, _, cdir, _ = get_dfbasis_dirs(inp) # get the directories where the coefficients are stored
 
     # sparse-GPR parameters
     Menv = inp.gpr.Menv
@@ -48,7 +50,7 @@ def build():
             comm.Barrier()
         # load average density coefficients
         for spe in species:
-            av_coefs[spe] = np.load(os.path.join(saltedpath, "coefficients", "averages", f"averages_{spe}.npy"))
+            av_coefs[spe] = np.load(os.path.join(saltedpath, cdir, "averages", f"averages_{spe}.npy"))
 
     if parallel:
         comm.Barrier()
@@ -152,6 +154,7 @@ def matrices(trainrange,ntrain,av_coefs,rank):
     Menv = inp.gpr.Menv
     zeta = inp.gpr.z
     fdir = f"rkhs-vectors_{saltedname}"
+    _, _, cdir, odir = get_dfbasis_dirs(inp)  # get the directories where the coefficients and overlaps are stored
     sparse_algorithm = inp.gpr.sparse_algorithm
 
     if rank == 0:
@@ -190,10 +193,10 @@ def matrices(trainrange,ntrain,av_coefs,rank):
             # load reference QM data
             t0 = time.time()
             ref_coefs = np.load(osp.join(
-                saltedpath, "coefficients", f"coefficients_conf{iconf}.npy"
+                saltedpath, cdir, f"coefficients_conf{iconf}.npy"
             ))
             over = load_overlap(osp.join(
-                saltedpath, "overlaps", f"overlap_conf{iconf}.npy"
+                saltedpath, odir, f"overlap_conf{iconf}.npy"
             ))
             psivec = sparse.load_npz(osp.join(
                 saltedpath, fdir, f"M{Menv}_zeta{zeta}", f"psi-nm_conf{iconf}.npz"
@@ -237,7 +240,7 @@ def matrices(trainrange,ntrain,av_coefs,rank):
 
             t0 = time.time()
             over = load_overlap(osp.join(
-                saltedpath, "overlaps", f"overlap_conf{iconf}.npy"
+                saltedpath, odir, f"overlap_conf{iconf}.npy"
             ))
             io_time += time.time() - t0
 
@@ -245,7 +248,7 @@ def matrices(trainrange,ntrain,av_coefs,rank):
 
                 t0 = time.time()
                 ref_coefs = np.load(osp.join(
-                    saltedpath, "coefficients", f"{icart}/coefficients_conf{iconf}.npy"
+                    saltedpath, cdir, f"{icart}/coefficients_conf{iconf}.npy"
                 ))
                 psivec = sparse.load_npz(osp.join(
                     saltedpath, fdir, f"M{Menv}_zeta{zeta}", f"psi-nm_conf{iconf}_{icart}.npz"

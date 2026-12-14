@@ -15,6 +15,7 @@ from salted.sys_utils import (
     distribute_jobs,
     format_index_ranges,
     get_atom_idx,
+    get_dfbasis_dirs,
     init_property_file,
     load_overlap,
     read_system,
@@ -58,6 +59,7 @@ def build():
     vdir = f"validations_{saltedname}"
     rdir = f"regrdir_{saltedname}"
     fdir = f"rkhs-vectors_{saltedname}"
+    _, _, cdir, odir = get_dfbasis_dirs(inp)  # get the directory where the coefficients and overlaps are stored
 
     # define test set
     trainrangetot = np.loadtxt(osp.join(
@@ -96,7 +98,7 @@ def build():
         # Load spherical averages 
         av_coefs = {}
         for spe in species:
-            av_coefs[spe] = np.load(os.path.join(saltedpath, "coefficients", "averages", f"averages_{spe}.npy"))
+            av_coefs[spe] = np.load(os.path.join(saltedpath, cdir, "averages", f"averages_{spe}.npy"))
 
     if qmcode=="cp2k":
         from ase.io import read, write
@@ -124,14 +126,14 @@ def build():
     for iconf in testrange:
 
         overl = load_overlap(osp.join(
-            saltedpath, "overlaps", f"overlap_conf{iconf}.npy"
+            saltedpath, odir, f"overlap_conf{iconf}.npy"
         ))
 
         if saltedtype=="density":
 
             # Load reference coefficients
             ref_coefs = np.load(osp.join(
-                saltedpath, "coefficients", f"coefficients_conf{iconf}.npy"
+                saltedpath, cdir, f"coefficients_conf{iconf}.npy"
             ))
             ref_projs = np.dot(overl,ref_coefs)
             Tsize = len(ref_coefs)
@@ -247,7 +249,7 @@ def build():
 
                 # Load reference coefficients for the given Cartesian component
                 ref_coefs[icart] = np.load(osp.join(
-                    saltedpath, "coefficients", f"{icart}/coefficients_conf{iconf}.npy"
+                    saltedpath, cdir, f"{icart}/coefficients_conf{iconf}.npy"
                 ))
                 ref_projs[icart] = np.dot(overl,ref_coefs[icart])
                 Tsize = len(ref_coefs[icart])
