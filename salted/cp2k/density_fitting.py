@@ -81,7 +81,7 @@ else:
 
 # Initialize SALTED
 time_start = time.time()
-species, lmax, nmax, lmax_max, nnmax, ndata, atomic_symbols, atomic_coords, natoms, natmax = read_system()
+species, lmax, nmax, lmax_max, nnmax, ndata, atomic_symbols, atomic_coords, natoms, natmax = read_system(inp.system.filename, inp.system.species, inp.qm.dfbasis)
 atom_idx, natom_dict = get_atom_idx(ndata,natoms,species,atomic_symbols)
 # Cell lengths of each configuration (bohr), from the geometry file (orthorhombic cells)
 cell_lengths_xyz = [np.diag(np.asarray(structure.get_cell())) / bohr2angs for structure in read(inp.system.filename, ":", parallel=False)]

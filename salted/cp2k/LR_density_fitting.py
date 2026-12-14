@@ -307,7 +307,8 @@ if __name__ == "__main__":
 
     # Initialize SALTED
     time_start = time.time()
-    species, lmax_cp2k, nmax_cp2k, lmax_max, nnmax, ndata, atomic_symbols, atomic_coords, natoms, natmax = read_system()
+    # LR: explicit arguments, so that the CP2K basis (qm.dfbasis) is read even if lr.enabled
+    species, lmax_cp2k, nmax_cp2k, lmax_max, nnmax, ndata, atomic_symbols, atomic_coords, natoms, natmax = read_system(inp.system.filename, inp.system.species, inp.qm.dfbasis)
     # Cell lengths of each configuration (bohr), from the geometry file (orthorhombic cells)
     cell_lengths_xyz = [np.diag(np.asarray(structure.get_cell())) / bohr2angs for structure in read(inp.system.filename, ":", parallel=False)]
 
