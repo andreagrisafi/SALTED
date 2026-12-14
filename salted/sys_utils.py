@@ -698,6 +698,8 @@ class ParseConfig:
         if inp is None:
             raise ValueError(f"Input file is empty, please check the input file at path {self.inp_fpath}")
         inp = self.check_input(inp)
+        if inp["lr"]["enabled"]:  # Store outputs of the smooth fit in their own folders (equirepr_<saltedname>_lr, regrdir_<saltedname>_lr, ...)
+            inp["salted"]["saltedname"] += "_lr"
         return AttrDict(inp)
 
     def check_input(self, inp: dict):
