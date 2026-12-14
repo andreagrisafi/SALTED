@@ -53,6 +53,23 @@ def build_featomic_hyper_params(rep_cfg) -> dict:
         raise ValueError(f"Unknown representation type '{rep_cfg.type}': must be 'rho' or 'V'.")
 
 
+def get_dfbasis_dirs(inp):
+    """return the density-fitting basis and the folders of the fitted data (overlaps and coefficients)
+    """
+
+    if not inp.lr.enabled:
+        return inp.qm.dfbasis, inp.qm.dfbasis_file, "coefficients", "overlaps"
+
+    from salted.cp2k.utils import lr_basis_settings
+
+    dfbasis, _, _ = lr_basis_settings(inp) # get the LR basis
+    dfbasis_file = osp.join(inp.salted.saltedpath, "basis", "lr_basis.yaml") # the LR basis file is in basis/lr_basis.yaml
+    if not osp.exists(dfbasis_file):  # checked here, as BasisClient would create an empty file
+        raise FileNotFoundError(f"{dfbasis_file} not found (lr.enabled is True), run salted.cp2k.LR_density_fitting first!")
+
+    return dfbasis, dfbasis_file, "coefficients_lr", "overlaps_lr"
+
+
 def read_system(filename: str = None, spelist: list[str] = None, dfbasis: str = None):
     """read a geometry file and return the formatted information
 
@@ -62,8 +79,10 @@ def read_system(filename: str = None, spelist: list[str] = None, dfbasis: str = 
         dfbasis (str, optional): density fitting basis. Defaults to None.
 
     Notes:
-        By default (all parameters are None), it reads the geometry file for training dataset.
-        If one wants to read other files, please specify all the parameters (filename, spelist, dfbasis).
+        By default (all parameters are None), it reads the geometry file for training dataset,
+        with the basis of get_dfbasis_dirs (the LR basis if inp.lr.enabled).
+        If one wants to read other files, please specify all the parameters (filename, spelist, dfbasis),
+        the basis is then read from inp.qm.dfbasis_file.
 
     Returns:
         speclist (list[str]): list of species
@@ -82,17 +101,17 @@ def read_system(filename: str = None, spelist: list[str] = None, dfbasis: str = 
     if (filename is None) and (spelist is None) and (dfbasis is None):
         filename = inp.system.filename
         spelist = inp.system.species
-        dfbasis = inp.qm.dfbasis
+        dfbasis, dfbasis_file, _, _ = get_dfbasis_dirs(inp)
     elif (filename is not None) and (spelist is not None) and (dfbasis is not None):
-        pass
+        dfbasis_file = inp.qm.dfbasis_file
     else:
         raise ValueError(
             "Invalid parameters, should be either all None or all not None, "
             "please check the docstring for more details."
         )
 
-    # read basis (optionally from an external file, inp.qm.dfbasis_file)
-    [lmax, nmax] = BasisClient(data_fpath=inp.qm.dfbasis_file).read(dfbasis)
+    # read basis (optionally from an external file: inp.qm.dfbasis_file, or basis/lr_basis.yaml if lr.enabled)
+    [lmax, nmax] = BasisClient(data_fpath=dfbasis_file).read(dfbasis)
     llist = []
     nlist = []
     for spe in spelist:
@@ -869,6 +888,12 @@ class ParseConfig:
                 },
             },
             "lr": {  # long-range density fitting, CP2K only
+                "enabled": (
+                    False,
+                    False,
+                    bool,
+                    check_lr_enabled,
+                ),  # ML workflow on the LR fit (LR basis, coefficients_lr/, overlaps_lr/)
                 "recipe": (
                     False,
                     "minimal",
@@ -1101,6 +1126,14 @@ def check_optional_path_exists(_, path: str | None) -> bool:
 
 
 check_optional_path_exists.parse_error_msg = "Path (value) does not exist."
+
+
+def check_lr_enabled(inp: dict, val: bool) -> bool:
+    """lr.enabled: only for CP2K"""
+    return (not val) or (inp["qm"]["qmcode"].lower() == "cp2k")
+
+
+check_lr_enabled.parse_error_msg = "lr.enabled is only available for qm.qmcode = cp2k."
 
 
 def check_lr_lmax(inp: dict, val: dict | None) -> bool:
