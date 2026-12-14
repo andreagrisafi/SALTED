@@ -59,7 +59,7 @@ def build():
     vdir = f"validations_{saltedname}"
     rdir = f"regrdir_{saltedname}"
     fdir = f"rkhs-vectors_{saltedname}"
-    _, _, cdir, odir = get_dfbasis_dirs(inp)  # get the directory where the coefficients and overlaps are stored
+    dfbasis, _, cdir, odir = get_dfbasis_dirs(inp)  # get the basis and the directory where the coefficients and overlaps are stored
 
     # define test set
     trainrangetot = np.loadtxt(osp.join(
@@ -104,12 +104,12 @@ def build():
         from ase.io import read, write
         xyzfile = read(inp.system.filename, ":")
         # Initialize calculation of density/density-response moments
-        charge_integrals,dipole_integrals = init_moments(inp,species,lmax,nmax,rank)
+        charge_integrals,dipole_integrals = init_moments(inp, species, lmax, nmax, rank, dfbasis=dfbasis)
         # Basis set and local pseudopotential info
         bdir = osp.join(saltedpath, "basis")
         pseudocharge, rloc = read_local_pseudo(species, bdir)
         if inp.qm.dfmetric == "coulomb":
-            lmax_numba, nmax_numba, npgf, nbasis, alphas, contranorm = get_basis_set_info_numba(lmax, nmax, species, inp.qm.dfbasis, bdir)
+            lmax_numba, nmax_numba, npgf, nbasis, alphas, contranorm = get_basis_set_info_numba(lmax, nmax, species, dfbasis, bdir)
 
     # Initialize files for validation results
     efile = init_property_file("errors",saltedpath,vdir,Menv,zeta,ntrain,reg_log10_intstr,rank,size,comm)
