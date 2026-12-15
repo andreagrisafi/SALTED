@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "salted-gpr"  # PyPI name ("salted" is taken there); the import name stays `salted`
-version = "3.0.3"
+version = "3.2.0"
 description = "Symmetry-Adapted Learning of Three-Dimensional Electron Densities"
 readme = "README.rst"
 requires-python = ">=3.10"
