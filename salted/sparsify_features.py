@@ -53,7 +53,7 @@ def build():
     print(f"The dataset contains {ndata_true} frames.")
 
     conf_range = list(range(ndata_true))
-    random.Random(3).shuffle(conf_range)
+    random.Random(inp.salted.seed).shuffle(conf_range)
 
     if inp.descriptor.sparsify.nsamples <= ndata:
         ndata = inp.descriptor.sparsify.nsamples
